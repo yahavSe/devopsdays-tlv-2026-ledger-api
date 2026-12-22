@@ -148,3 +148,54 @@ test_no_deny_critical_findings_dev if {
 		"evidence": [good_build_identity, good_unit_test],
 	}
 }
+
+# --- PROD: release-approval ---
+
+good_release_approval := {
+	"kind": "release-approval",
+	"verified": true,
+	"signer": "test-signer",
+	"predicate": {"approver": "Rita Release-Manager", "role": "Release Manager", "ticket": "CHG0012345"},
+}
+
+developer_approval := {
+	"kind": "release-approval",
+	"verified": true,
+	"signer": "test-signer",
+	"predicate": {"approver": "Dave Developer", "role": "Developer", "ticket": "CHG0012345"},
+}
+
+test_allow_prod if {
+	allow with input as {
+		"stage": "PROD",
+		"expected_tree": "abc123",
+		"evidence": [good_build_identity, good_unit_test, good_security_scan, good_release_approval],
+	}
+}
+
+test_deny_prod_no_approval if {
+	deny["no verified release-approval evidence"] with input as {
+		"stage": "PROD",
+		"expected_tree": "abc123",
+		"evidence": [good_build_identity, good_unit_test, good_security_scan],
+	}
+}
+
+test_deny_prod_wrong_role if {
+	prod_input := {
+		"stage": "PROD",
+		"expected_tree": "abc123",
+		"evidence": [good_build_identity, good_unit_test, good_security_scan, developer_approval],
+	}
+	msgs := deny with input as prod_input
+	some msg in msgs
+	startswith(msg, "no release-approval by a Release Manager")
+}
+
+test_no_deny_prod_no_approval_on_staging if {
+	not deny["no verified release-approval evidence"] with input as {
+		"stage": "STAGING",
+		"expected_tree": "abc123",
+		"evidence": [good_build_identity, good_unit_test, good_security_scan],
+	}
+}
